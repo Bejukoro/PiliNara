@@ -10,8 +10,12 @@ try {
     $commitHash = (git rev-parse HEAD).Trim()
 
     $updatedContent = foreach ($line in (Get-Content -Path 'pubspec.yaml' -Encoding UTF8)) {
-        if ($line -match '^\s*version:\s*([\d\.]+)') {
-            $versionName = $matches[1]
+        if ($line -match '^\s*version:\s*([\d\.]+(?:-fork\.\d+)?)') {
+            $versionName = $matches[1].Replace('-fork.', '.')
+            if ($matches[1].Contains('-fork.')) {
+                "version: $($matches[1])+$versionCode"
+                continue
+            }
             if ($Arg -eq 'android') {
                 $versionName += '-' + $commitHash.Substring(0, 9)
             }

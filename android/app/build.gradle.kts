@@ -36,7 +36,7 @@ android {
         minSdk = flutter.minSdkVersion
         targetSdk = 37
         versionCode = flutter.versionCode
-        versionName = flutter.versionName
+        versionName = flutter.versionName.replace("-fork.", ".")
         providers.gradleProperty("forkReleaseAbi").orNull?.let { abi ->
             require(abi in setOf("arm64-v8a", "armeabi-v7a", "x86_64")) {
                 "Unsupported forkReleaseAbi: $abi"
