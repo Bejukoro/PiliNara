@@ -14,6 +14,7 @@ import 'package:PiliPlus/models/dynamics/article_content_model.dart'
     show ArticleContentModel, Rich, Style, Word, Node;
 import 'package:PiliPlus/models/dynamics/result.dart';
 import 'package:PiliPlus/pages/article/widgets/reading_settings.dart';
+import 'package:PiliPlus/pages/article/offline/image_scope.dart';
 import 'package:PiliPlus/pages/article/widgets/sliver_list_ext.dart';
 import 'package:PiliPlus/pages/dynamics/widgets/vote.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
@@ -251,7 +252,8 @@ class OpusContent extends StatelessWidget {
     fontStyle: style?.italic == true ? .italic : null,
     fontWeight: style?.bold == true ? .bold : null,
     color: color,
-    fontSize: (style?.fontSize ?? fontSize ?? 16) * readingSettings.fontSize / 16,
+    fontSize:
+        (style?.fontSize ?? fontSize ?? 16) * readingSettings.fontSize / 16,
     height: readingSettings.lineHeight,
     fontFamily: readingSettings.fontFamily,
   );
@@ -372,19 +374,38 @@ class OpusContent extends StatelessWidget {
                     ? null
                     : width * pic.height! / pic.width!;
                 width ??= maxWidth;
-                Widget child = CachedNetworkImage(
-                  width: width,
-                  height: height,
-                  gaplessPlayback: true,
-                  memCacheWidth: width.cacheSize(context),
-                  imageUrl: ImageUtils.thumbnailUrl(pic.url!, 60),
-                  fadeInDuration: const Duration(milliseconds: 120),
-                  fadeOutDuration: const Duration(milliseconds: 120),
-                  placeholder: (_, _) => Image.asset(Assets.loading),
-                );
+                final offline = OfflineImageScope.maybeOf(context);
+                Widget child = offline != null
+                    ? offline.image(pic.url, width: width, height: height)
+                    : CachedNetworkImage(
+                        width: width,
+                        height: height,
+                        gaplessPlayback: true,
+                        memCacheWidth: width.cacheSize(context),
+                        imageUrl: ImageUtils.thumbnailUrl(pic.url!, 60),
+                        fadeInDuration: const Duration(milliseconds: 120),
+                        fadeOutDuration: const Duration(milliseconds: 120),
+                        placeholder: (_, _) => Image.asset(Assets.loading),
+                      );
                 if (!(pic.isLongPic ?? false)) {
                   child = fromHero(
                     tag: '${pic.url!}$hashCode',
+                    child: child,
+                  );
+                }
+                if (offline != null) {
+                  final file = offline.fileFor(pic.url);
+                  return GestureDetector(
+                    onTap: file == null
+                        ? null
+                        : () => PageUtils.imageView(
+                            imgList: [
+                              SourceModel(
+                                sourceType: SourceType.fileImage,
+                                url: file.path,
+                              ),
+                            ],
+                          ),
                     child: child,
                   );
                 }
@@ -414,6 +435,14 @@ class OpusContent extends StatelessWidget {
             case 3:
               if (element.line?.pic case final pic?) {
                 final height = pic.height?.toDouble();
+                if (OfflineImageScope.maybeOf(context) case final offline?) {
+                  return offline.image(
+                    pic.url,
+                    width: maxWidth,
+                    height: height,
+                    fit: BoxFit.contain,
+                  );
+                }
                 return CachedNetworkImage(
                   fit: .contain,
                   height: height,

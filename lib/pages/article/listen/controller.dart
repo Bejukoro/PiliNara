@@ -23,6 +23,8 @@ class ArticleListeningController extends ChangeNotifier {
     this.author,
     this.paragraphIndexes,
     this.sourceParagraphs,
+    this.offlineFiles,
+    this.offlineProvider,
   }) : assert(
          paragraphIndexes == null || paragraphIndexes.length == chunks.length,
        );
@@ -32,6 +34,8 @@ class ArticleListeningController extends ChangeNotifier {
   final String? author;
   List<int>? paragraphIndexes;
   final List<String>? sourceParagraphs;
+  final List<File>? offlineFiles;
+  final SpeechProvider? offlineProvider;
   bool _resumeAfterSettings = false;
   bool _settingsChanged = false;
   int _paragraphOf(int segment) => paragraphIndexes?[segment] ?? segment;
@@ -157,6 +161,7 @@ class ArticleListeningController extends ChangeNotifier {
     final value = await (_settingsFuture ??= ArticleSpeechSettings.load());
     if (!_settingsLoaded) {
       settings = value;
+      if (offlineProvider != null) settings.provider = offlineProvider!;
       _configurePlan();
     }
     _settingsLoaded = true;
@@ -498,6 +503,12 @@ class ArticleListeningController extends ChangeNotifier {
     required bool Function() isRelevant,
     void Function(String)? onStatus,
   }) async {
+    if (offlineFiles case final files?) {
+      if (segment >= files.length || !await files[segment].exists()) {
+        throw StateError('离线音频片段缺失，请重新下载');
+      }
+      return files[segment];
+    }
     String? engine;
     String? voice;
     var cacheable = true;

@@ -4,6 +4,7 @@ import 'package:PiliPlus/models_new/article/article_view/opus.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
 
 class ArticleViewData {
+  Map<String, dynamic>? rawJson;
   int? id;
   String? title;
   Avatar? author;
@@ -26,10 +27,12 @@ class ArticleViewData {
     this.dynIdStr,
     this.opus,
     this.ops,
+    this.rawJson,
   });
 
   factory ArticleViewData.fromJson(Map<String, dynamic> json) =>
       ArticleViewData(
+        rawJson: json,
         id: json['id'] as int?,
         title: json['title'] as String?,
         author: json['author'] == null

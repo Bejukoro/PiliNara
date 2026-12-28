@@ -13,6 +13,7 @@ import 'package:PiliPlus/pages/common/fab_mixin.dart';
 import 'package:PiliPlus/pages/common/multi_select/base.dart';
 import 'package:PiliPlus/pages/download/detail/widgets/item.dart';
 import 'package:PiliPlus/pages/download/download/controller.dart';
+import 'package:PiliPlus/pages/article/offline/view.dart';
 import 'package:PiliPlus/pages/download/download/widgets/page.dart';
 import 'package:PiliPlus/pages/download/download/widgets/season.dart';
 import 'package:PiliPlus/pages/download/download_action_mixin.dart';
@@ -52,6 +53,10 @@ class _DownloadPageState extends State<DownloadPage>
   final _progress = ChangeNotifier();
   final _folderService = Get.find<DownloadFolderService>();
   final _controller = Get.put(DownloadController());
+  late final _tabs = TabController(length: 2, vsync: this)
+    ..addListener(() {
+      if (mounted) setState(() {});
+    });
 
   bool _isOpeningContinue = false;
 
@@ -63,6 +68,7 @@ class _DownloadPageState extends State<DownloadPage>
 
   @override
   void dispose() {
+    _tabs.dispose();
     _progress.dispose();
     super.dispose();
   }
@@ -370,7 +376,8 @@ class _DownloadPageState extends State<DownloadPage>
             ],
             child: AppBar(
               title: const Text('离线缓存'),
-              actions: [
+              bottom: TabBar(controller: _tabs, tabs: const [Tab(text: '视频'), Tab(text: '专栏')]),
+              actions: _tabs.index == 1 ? [] : [
                 IconButton(
                   tooltip: '搜索',
                   onPressed: () async {
@@ -403,7 +410,7 @@ class _DownloadPageState extends State<DownloadPage>
               ],
             ),
           ),
-          body: Stack(
+          body: _tabs.index == 1 ? const OfflineArticleLibrary() : Stack(
             clipBehavior: Clip.none,
             children: [
               fabAnimWrapper(

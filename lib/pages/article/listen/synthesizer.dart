@@ -26,7 +26,8 @@ class ArticleSynthesizer {
              ),
            );
   final Future<WebSocket> Function(Uri, Map<String, String>) _connectWebSocket;
-  final FlutterTts system = FlutterTts();
+  // Cloud-only synthesis must not replace the system TTS channel handler.
+  late final FlutterTts system = FlutterTts();
   final Dio _http;
   CancelToken? _cancel;
   WebSocket? _socket;

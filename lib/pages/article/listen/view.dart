@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/http/dynamics.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models_new/article/article_list/article.dart';
 import 'package:PiliPlus/pages/article/listen/speech_text.dart';
+import 'package:PiliPlus/pages/article/listen/settings.dart';
 import 'package:PiliPlus/common/widgets/node_slider.dart';
 import 'package:PiliPlus/common/widgets/progress_bar/audio_video_progress_bar.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
@@ -27,6 +29,9 @@ class ArticleListeningPage extends StatefulWidget {
     this.articleId,
     this.opusId,
     this.handoffTimer = false,
+    this.offlineFiles,
+    this.offlineProvider,
+    this.offlineCover,
   });
   final List<String> chunks;
   final String title;
@@ -36,6 +41,9 @@ class ArticleListeningPage extends StatefulWidget {
   final int? articleId;
   final String? opusId;
   final bool handoffTimer;
+  final List<File>? offlineFiles;
+  final SpeechProvider? offlineProvider;
+  final File? offlineCover;
   @override
   State<ArticleListeningPage> createState() => _ArticleListeningPageState();
 }
@@ -50,6 +58,8 @@ class _ArticleListeningPageState extends State<ArticleListeningPage>
     title: widget.title,
     cover: widget.cover,
     author: widget.author,
+    offlineFiles: widget.offlineFiles,
+    offlineProvider: widget.offlineProvider,
   );
   late final animation = AnimationController(
     vsync: this,
@@ -317,7 +327,12 @@ class _ArticleListeningPageState extends State<ArticleListeningPage>
                   update(() => rate = value);
                   unawaited(controller.setRate(value, persist: false));
                 },
-                onChangeEnd: (value) => unawaited(controller.setRate(value)),
+                onChangeEnd: (value) => unawaited(
+                  controller.setRate(
+                    value,
+                    persist: widget.offlineFiles == null,
+                  ),
+                ),
               ),
               const Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -348,30 +363,47 @@ class _ArticleListeningPageState extends State<ArticleListeningPage>
     super.dispose();
   }
 
-  Widget _cover(ColorScheme scheme, double size) => InkWell(
-    onTap: () => setState(() => _compactCover = !_compactCover),
-    borderRadius: BorderRadius.circular(10),
-    child: Semantics(
-      button: true,
-      label: _compactCover ? '切换大封面' : '切换小封面',
-      child: widget.cover?.isNotEmpty == true
-          ? NetworkImgLayer(
-              src: widget.cover,
-              width: size,
-              height: size,
-              cacheWidth: false,
-            )
-          : SizedBox(
-              width: size,
-              height: size,
-              child: Icon(
-                Icons.menu_book_rounded,
-                size: size * .76,
-                color: scheme.primary,
-              ),
-            ),
-    ),
-  );
+  Widget _cover(ColorScheme scheme, double size) {
+    final width = (size * 16 / 9).clamp(
+      0.0,
+      (MediaQuery.sizeOf(context).width - 40).clamp(0.0, double.infinity),
+    );
+    final height = width * 9 / 16;
+    return InkWell(
+      onTap: () => setState(() => _compactCover = !_compactCover),
+      borderRadius: BorderRadius.circular(10),
+      child: Semantics(
+        button: true,
+        label: _compactCover ? '切换大封面' : '切换小封面',
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: widget.offlineCover != null
+              ? Image.file(
+                  widget.offlineCover!,
+                  width: width,
+                  height: height,
+                  fit: BoxFit.cover,
+                )
+              : widget.cover?.isNotEmpty == true
+              ? NetworkImgLayer(
+                  src: widget.cover,
+                  width: width,
+                  height: height,
+                  cacheWidth: false,
+                )
+              : SizedBox(
+                  width: width,
+                  height: height,
+                  child: Icon(
+                    Icons.menu_book_rounded,
+                    size: height * .76,
+                    color: scheme.primary,
+                  ),
+                ),
+        ),
+      ),
+    );
+  }
 
   Widget _articleMetadata(ColorScheme scheme, {bool compact = false}) => Column(
     crossAxisAlignment: compact
@@ -470,11 +502,12 @@ class _ArticleListeningPageState extends State<ArticleListeningPage>
                 isAudio: true,
               ),
           ),
-          TextButton.icon(
-            onPressed: _settings,
-            icon: const Icon(Icons.settings_voice),
-            label: const Text('语音设置'),
-          ),
+          if (widget.offlineFiles == null)
+            TextButton.icon(
+              onPressed: _settings,
+              icon: const Icon(Icons.settings_voice),
+              label: const Text('语音设置'),
+            ),
         ],
       ),
       body: SafeArea(
@@ -517,10 +550,11 @@ class _ArticleListeningPageState extends State<ArticleListeningPage>
                               onPressed: controller.retry,
                               child: const Text('重试听书'),
                             ),
-                            TextButton(
-                              onPressed: _settings,
-                              child: const Text('打开语音设置'),
-                            ),
+                            if (widget.offlineFiles == null)
+                              TextButton(
+                                onPressed: _settings,
+                                child: const Text('打开语音设置'),
+                              ),
                           ],
                         ),
                       ],

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/models_new/article/article_view/ops.dart';
 import 'package:PiliPlus/pages/article/widgets/reading_settings.dart';
+import 'package:PiliPlus/pages/article/offline/image_scope.dart';
 import 'package:PiliPlus/pages/article/widgets/sliver_list_ext.dart';
 import 'package:PiliPlus/pages/dynamics/widgets/vote.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
@@ -51,6 +52,7 @@ class ArticleOpus extends StatelessWidget {
                       ? null
                       : width * card.height! / card.width!;
                   width ??= maxWidth;
+                  final offline = OfflineImageScope.maybeOf(context);
                   return GestureDetector(
                     onTap: () {
                       switch (item.attributes?.clazz) {
@@ -76,14 +78,20 @@ class ArticleOpus extends StatelessWidget {
                     },
                     child: ClipRRect(
                       borderRadius: Style.mdRadius,
-                      child: CachedNetworkImage(
-                        width: width,
-                        height: height,
-                        gaplessPlayback: true,
-                        memCacheWidth: width.cacheSize(context),
-                        imageUrl: ImageUtils.thumbnailUrl(card.url, 60),
-                        placeholder: (_, _) => const SizedBox.shrink(),
-                      ),
+                      child: offline != null
+                          ? offline.image(
+                              card.url,
+                              width: width,
+                              height: height,
+                            )
+                          : CachedNetworkImage(
+                              width: width,
+                              height: height,
+                              gaplessPlayback: true,
+                              memCacheWidth: width.cacheSize(context),
+                              imageUrl: ImageUtils.thumbnailUrl(card.url, 60),
+                              placeholder: (_, _) => const SizedBox.shrink(),
+                            ),
                     ),
                   );
                 }

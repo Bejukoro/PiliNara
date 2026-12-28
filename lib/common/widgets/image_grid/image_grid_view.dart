@@ -22,6 +22,7 @@ import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/flutter/popup_menu.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
+import 'package:PiliPlus/pages/article/offline/image_scope.dart';
 import 'package:PiliPlus/common/widgets/image_grid/image_grid_builder.dart';
 import 'package:PiliPlus/common/widgets/image_viewer/gallery_viewer.dart';
 import 'package:PiliPlus/common/widgets/scaffold/mini_scaffold.dart';
@@ -81,6 +82,23 @@ class ImageGridView extends StatelessWidget {
   static final _regex = RegExp(r'/videoV|/dynamicDetail$|/articlePage');
 
   void _onTap(BuildContext context, int index) {
+    final offline = OfflineImageScope.maybeOf(context);
+    if (offline != null) {
+      final files = picArr.map((item) => offline.fileFor(item.url)).toList();
+      if (files.any((file) => file == null)) return;
+      PageUtils.imageView(
+        initialPage: index,
+        imgList: files
+            .map(
+              (file) => SourceModel(
+                sourceType: SourceType.fileImage,
+                url: file!.path,
+              ),
+            )
+            .toList(),
+      );
+      return;
+    }
     final imgList = picArr.map(
       (item) {
         bool isLive = item.isLivePhoto;

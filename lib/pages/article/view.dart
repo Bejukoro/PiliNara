@@ -24,6 +24,10 @@ import 'package:PiliPlus/models/dynamics/article_content_model.dart' show Pic;
 import 'package:PiliPlus/models/dynamics/result.dart' show DynamicStat, Tribee;
 import 'package:PiliPlus/pages/article/controller.dart';
 import 'package:PiliPlus/pages/article/listen/speech_text.dart';
+import 'package:PiliPlus/pages/article/offline/markdown.dart';
+import 'package:PiliPlus/pages/article/offline/store.dart';
+import 'package:PiliPlus/pages/article/offline/audio_download_manager.dart';
+import 'package:PiliPlus/pages/article/offline/reader.dart';
 import 'package:PiliPlus/pages/article/listen/view.dart';
 import 'package:PiliPlus/pages/article/listen/settings.dart';
 import 'package:PiliPlus/pages/article/listen/settings_view.dart';
@@ -54,10 +58,21 @@ import 'package:html/parser.dart' as parser;
 import 'package:material_ui/material_ui.dart';
 
 class ArticlePage extends StatefulWidget {
-  const ArticlePage({super.key});
+  const ArticlePage({super.key})
+    : offlineArticle = null,
+      onOfflineListen = null;
+  const ArticlePage.offline({
+    super.key,
+    required this.offlineArticle,
+    this.onOfflineListen,
+  });
+
+  final Map<String, dynamic>? offlineArticle;
+  final Future<void> Function()? onOfflineListen;
 
   @override
-  State<ArticlePage> createState() => _ArticlePageState();
+  State<ArticlePage> createState() =>
+      offlineArticle == null ? _ArticlePageState() : OfflineArticlePageState();
 }
 
 class _ArticlePageState extends CommonDynPageState<ArticlePage>
@@ -72,6 +87,91 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
 
   StreamSubscription<dynamic>? _readingSettingsSubscription;
   ArticleReadingSettings readingSettings = ArticleReadingSettings.load();
+
+  Future<void> _saveOfflineArticle() async {
+    if (!controller.isLoaded.value) return;
+    final title = controller.summary.title ?? '未命名专栏';
+    final paragraphs = articleSpeechChunks(
+      title: title,
+      opus: controller.opus,
+      ops: controller.articleData?.ops,
+      content: controller.articleData?.content,
+    );
+    final markdown = articleMarkdown(
+      title: title,
+      author: controller.summary.author?.name,
+      url: controller.url,
+      opus: controller.opus,
+      ops: controller.articleData?.ops,
+      content: controller.articleData?.content,
+    );
+    SmartDialog.showLoading(msg: '正在保存正文和图片…');
+    var saved = false;
+    try {
+      await OfflineArticleStore().save(
+        id: 'cv${controller.commentId}',
+        title: title,
+        markdown: markdown,
+        paragraphs: paragraphs,
+        author: controller.summary.author?.name,
+        cover: controller.summary.cover,
+        url: controller.url,
+        opusJson: controller.opusData?.rawOpusJson,
+        articleJson: controller.articleData?.rawJson,
+      );
+      saved = true;
+    } catch (error) {
+      SmartDialog.showToast('保存失败：$error');
+    } finally {
+      await SmartDialog.dismiss(status: SmartStatus.loading);
+    }
+    if (!saved || !mounted) return;
+    final download = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('同时下载专栏音频？'),
+        content: const Text('将使用当前语音设置合成尚未缓存的片段；云端语音可能消耗调用额度。下载可在后台进行。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('仅保存正文'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('下载音频'),
+          ),
+        ],
+      ),
+    );
+    if (download != true || !mounted) return;
+    final manager = ArticleAudioDownloadManager.instance;
+    if (manager.active) {
+      SmartDialog.showToast('已有专栏音频正在下载，可稍后在离线缓存中下载');
+      return;
+    }
+    final article = await OfflineArticleStore().read(
+      'cv${controller.commentId}',
+    );
+    if (!mounted) return;
+    SmartDialog.showToast('已开始下载专栏音频');
+    unawaited(
+      manager
+          .start(
+            article,
+            onNotificationDenied: () {
+              if (mounted) SmartDialog.showToast('通知权限未开启，可在离线缓存页查看进度和暂停下载');
+            },
+          )
+          .then((_) {
+            if (!mounted) return;
+            if (manager.phase == ArticleDownloadPhase.failed) {
+              SmartDialog.showToast('音频下载失败：${manager.error}');
+            } else if (manager.phase == ArticleDownloadPhase.complete) {
+              SmartDialog.showToast('离线音频下载完成');
+            }
+          }),
+    );
+  }
 
   Future<void> _loadReadingFont() async {
     final family = readingSettings.fontFamily;
@@ -523,6 +623,17 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
       StaticPopupMenuButton(
         icon: const Icon(Icons.more_vert, size: 19),
         itemBuilder: (BuildContext context) => <PopupMenuEntry>[
+          PopupMenuItem(
+            onTap: _saveOfflineArticle,
+            child: const Row(
+              spacing: 10,
+              mainAxisSize: .min,
+              children: [
+                Icon(Icons.download_outlined, size: 19),
+                Text('保存专栏到本地'),
+              ],
+            ),
+          ),
           if (controller.commentType == 12)
             PopupMenuItem(
               onTap: controller.actionCoin,

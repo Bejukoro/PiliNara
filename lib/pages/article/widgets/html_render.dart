@@ -1,4 +1,5 @@
 import 'package:PiliPlus/pages/article/widgets/reading_settings.dart';
+import 'package:PiliPlus/pages/article/offline/image_scope.dart';
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/widgets/image_viewer/hero.dart';
 import 'package:PiliPlus/models/common/image_preview_type.dart';
@@ -68,6 +69,26 @@ Widget htmlRender({
               ? attributes['src'] as String
               : attributes['data-src'] as String;
           imgUrl = imgUrl.contains('@') ? imgUrl.split('@').first : imgUrl;
+          if (OfflineImageScope.maybeOf(context) case final offline?) {
+            final file = offline.fileFor(imgUrl);
+            return GestureDetector(
+              onTap: file == null
+                  ? null
+                  : () => PageUtils.imageView(
+                      imgList: [
+                        SourceModel(
+                          sourceType: SourceType.fileImage,
+                          url: file.path,
+                        ),
+                      ],
+                    ),
+              child: offline.image(
+                imgUrl,
+                width: maxWidth,
+                fit: BoxFit.contain,
+              ),
+            );
+          }
           final bool isEmote = imgUrl.contains('/emote/');
           final bool isMall = imgUrl.contains('/mall/');
           if (isMall) {

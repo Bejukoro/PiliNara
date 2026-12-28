@@ -125,6 +125,7 @@ class DynamicsDataModel {
 
 // 单个动态
 class DynamicItemModel {
+  Map<String, dynamic>? rawOpusJson;
   Basic? basic;
   dynamic idStr;
   late ItemModulesModel modules;
@@ -150,6 +151,7 @@ class DynamicItemModel {
   }
 
   DynamicItemModel.fromOpusJson(Map<String, dynamic> json) {
+    rawOpusJson = json;
     if (json['item']?['basic'] != null) {
       basic = Basic.fromJson(json['item']['basic']);
     }
