@@ -313,6 +313,7 @@ class ArticleListeningController extends ChangeNotifier {
       ..onPause = pause
       ..onStop = pause
       ..onSeek = seek
+      ..hasEpisodes = (() => chunks.length > 1)
       ..onSkipToNext = next
       ..onSkipToPrevious = previous;
   }
@@ -841,6 +842,7 @@ class ArticleListeningController extends ChangeNotifier {
         ..onPause = null
         ..onStop = null
         ..onSeek = null
+        ..hasEpisodes = null
         ..onSkipToNext = null
         ..onSkipToPrevious = null
         ..currentHeroTag = null;

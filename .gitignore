@@ -167,5 +167,6 @@ test*
 /pubspec_overrides.yaml
 .mindfs
 .agents
+.unipi/
 !/test/
 !/test/**

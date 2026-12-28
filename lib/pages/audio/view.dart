@@ -20,6 +20,7 @@ import 'package:PiliPlus/models/common/image_type.dart';
 import 'package:PiliPlus/pages/audio/controller.dart';
 import 'package:PiliPlus/pages/audio/widgets/transport_controls.dart';
 import 'package:PiliPlus/pages/audio/volume_button.dart';
+import 'package:PiliPlus/pages/live_room/controller.dart';
 import 'package:PiliPlus/pages/setting/models/play_settings.dart'
     show showPlayerVolumeDialog;
 import 'package:PiliPlus/pages/video/introduction/ugc/widgets/action_item.dart';
@@ -31,9 +32,7 @@ import 'package:PiliPlus/services/pip_overlay_service.dart';
 import 'package:PiliPlus/services/live_pip_overlay_service.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
-import 'package:PiliPlus/utils/extension/context_ext.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
-import 'package:PiliPlus/utils/extension/size_ext.dart';
 import 'package:PiliPlus/utils/extension/string_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/global_data.dart';
@@ -42,6 +41,7 @@ import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
+import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -93,6 +93,9 @@ class _AudioPageState extends State<AudioPage> {
     AudioController(),
     tag: Get.arguments['heroTag'] ?? Utils.generateRandomString(8),
   );
+  late bool isPortrait;
+  late ColorScheme colorScheme;
+  late EdgeInsets padding;
 
   @override
   void initState() {
@@ -103,14 +106,28 @@ class _AudioPageState extends State<AudioPage> {
         callOnClose: false,
         immediate: true,
         releaseSavedOwner: true,
-        // 小窗 owner 的视频页仍在栈内时只暂停不 dispose，避免破坏其计数
-        disposeSavedOwnerPlayer: VideoStackManager.getCount() == 0,
+        // 仅 Pop 收起时小窗独立持有播放器计数；Push 收起时原页仍在栈内，只暂停不 dispose
+        disposeSavedOwnerPlayer: PipOverlayService.isFromPop,
       );
     }
     if (LivePipOverlayService.isInPipMode) {
+      final savedLive =
+          LivePipOverlayService.getSavedController<LiveRoomController>();
+      final liveFromPop = LivePipOverlayService.consumeFromPop();
       // 旧直播 controller 就此退休，关闭其弹幕流/计时器/通知条目防泄漏
       LivePipOverlayService.cleanupSavedController();
-      LivePipOverlayService.stopLivePip(callOnClose: false);
+      LivePipOverlayService.stopLivePip(callOnClose: false, immediate: true);
+      final savedPlayer = savedLive?.plPlayerController;
+      if (savedPlayer != null) {
+        if (liveFromPop) {
+          savedPlayer.dispose();
+          if (savedPlayer.videoPlayerController != null && savedPlayer.isLive) {
+            savedPlayer.pause();
+          }
+        } else if (savedPlayer.isLive) {
+          savedPlayer.pause();
+        }
+      }
     }
   }
 
@@ -118,13 +135,13 @@ class _AudioPageState extends State<AudioPage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _controller.didChangeDependencies(context);
+    colorScheme = ColorScheme.of(context);
+    isPortrait = MediaQuery.isPortraitOf(context);
+    padding = MediaQuery.viewPaddingOf(context);
   }
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = ColorScheme.of(context);
-    final isPortrait = MediaQuery.sizeOf(context).isPortrait;
-    final padding = MediaQuery.viewPaddingOf(context);
     return SimpleScaffold(
       appBar: AppBar(
         actions: [
@@ -235,7 +252,7 @@ class _AudioPageState extends State<AudioPage> {
         useSafeArea: true,
         isScrollControlled: true,
         constraints: BoxConstraints(
-          maxWidth: min(640, context.mediaQueryShortestSide),
+          maxWidth: min(640, MediaQuery.shortestSideOf(context)),
         ),
         builder: (context) {
           final colorScheme = ColorScheme.of(context);
@@ -420,7 +437,7 @@ class _AudioPageState extends State<AudioPage> {
           }
           return FractionallySizedBox(
             heightFactor:
-                PlatformUtils.isMobile && !context.mediaQuerySize.isPortrait
+                PlatformUtils.isMobile && !MediaQuery.isPortraitOf(context)
                 ? 1.0
                 : 0.7,
             alignment: Alignment.bottomCenter,
@@ -484,7 +501,7 @@ class _AudioPageState extends State<AudioPage> {
       useSafeArea: true,
       isScrollControlled: true,
       constraints: BoxConstraints(
-        maxWidth: min(640, context.mediaQueryShortestSide),
+        maxWidth: min(640, MediaQuery.shortestSideOf(context)),
       ),
       builder: (context) {
         final colorScheme = ColorScheme.of(context);
@@ -616,7 +633,7 @@ class _AudioPageState extends State<AudioPage> {
       useSafeArea: true,
       isScrollControlled: true,
       constraints: BoxConstraints(
-        maxWidth: min(640, context.mediaQueryShortestSide),
+        maxWidth: min(640, MediaQuery.shortestSideOf(context)),
       ),
       builder: (context) {
         final colorScheme = ColorScheme.of(context);
@@ -670,7 +687,9 @@ class _AudioPageState extends State<AudioPage> {
                     dense: true,
                     leading: const Icon(Icons.volume_up, size: 20),
                     title: Text(
-                      '播放器音量: ${player.getProperty('volume').subLength(3)}%',
+                      Pref.enableAppVolume
+                          ? '应用内音量开启时不生效'
+                          : '播放器音量: ${Pref.playerVolume.toStringAsFixed(0)}%',
                       style: const TextStyle(fontSize: 14),
                     ),
                     onTap: () {
@@ -678,7 +697,10 @@ class _AudioPageState extends State<AudioPage> {
                       showPlayerVolumeDialog(
                         context,
                         () {},
-                        onChanged: player.setVolume,
+                        onChanged: (value) => _controller.setVolumeCapped(
+                          player,
+                          value / 100,
+                        ),
                       );
                     },
                   ),

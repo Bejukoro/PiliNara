@@ -15,7 +15,7 @@ import 'package:PiliPlus/models_new/article/article_view/data.dart';
 import 'package:PiliPlus/pages/article/widgets/opus_content.dart';
 import 'package:PiliPlus/pages/article/widgets/article_ops.dart';
 import 'package:PiliPlus/pages/article/widgets/html_render.dart';
-import 'package:PiliPlus/pages/article/widgets/sliver_list_ext.dart';
+import 'package:PiliPlus/common/widgets/sliver/sliver_reverse.dart';
 import 'package:PiliPlus/pages/article/widgets/reading_settings.dart';
 import 'package:PiliPlus/utils/font_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
@@ -170,7 +170,7 @@ class OfflineArticlePageState extends State<ArticlePage> {
           ),
         );
       }
-      return SliverListExt.separated(
+      return SliverListReverse.separated(
         reverse: false,
         itemCount: children.length,
         itemBuilder: (context, index) => htmlRender(
